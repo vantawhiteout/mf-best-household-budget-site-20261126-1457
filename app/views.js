@@ -66,6 +66,10 @@
       : '<p class="big">Nothing is over plan.</p><p>' + K.money(left) + ' is still available with ' +
         (H().meta.days - H().meta.day) + ' days to go.</p>';
 
+    const unassigned = income - planned - jars;
+    const jobsLine = '<p class="ledger-line">Income ' + K.money(income) + ' − plan ' + K.money(planned) +
+      ' − jars ' + K.money(jars) + ' = <b>' + K.money(unassigned) + '</b> with no job yet</p>';
+
     const recent = K.allEntries(state)
       .slice(0, 5)
       .map(
@@ -81,13 +85,13 @@
         'Day 28 of 30. Two days to move money before November closes.', state) +
       '<div class="stats">' +
       '<div class="stat"><span class="stat-label">Money in</span><span class="stat-num">' + K.money(income) + '</span><span class="stat-note">3 deposits</span></div>' +
-      '<div class="stat coral"><span class="stat-label">Money out</span><span class="stat-num">' + K.money(spent) + '</span><span class="stat-note">' + H().entries.length + state.added.length + ' entries this month</span></div>' +
+      '<div class="stat coral"><span class="stat-label">Money out</span><span class="stat-num">' + K.money(spent) + '</span><span class="stat-note">' + (H().entries.length + state.added.length) + ' entries this month</span></div>' +
       '<div class="stat ochre"><span class="stat-label">Left in plan</span><span class="stat-num">' + K.money(left) + '</span><span class="stat-note">of ' + K.money(planned) + ' planned</span></div>' +
       '<div class="stat blue"><span class="stat-label">Into jars</span><span class="stat-num">' + K.money(jars) + '</span><span class="stat-note">' + Math.round((jars / income) * 100) + '% of income</span></div>' +
       '</div>' +
       '<div class="grid-2">' +
       '<section class="panel"><div class="panel-head"><h2>Spending against the plan</h2><span class="panel-sub">black tick = planned</span></div>' + chart + '</section>' +
-      '<section><div class="advice"><h2>One thing to do today</h2>' + advice + '</div>' +
+      '<section><div class="advice"><h2>One thing to do today</h2>' + advice + jobsLine + '</div>' +
       '<section class="panel"><div class="panel-head"><h2>Next bills</h2><span class="panel-sub">before 10 Dec</span></div>' +
       '<ul class="plain-list">' + H().bills.map((b) => billRow(b, !!state.paidBills[b.name])).join('') + '</ul></section></section>' +
       '</div>' +
@@ -144,7 +148,10 @@
 
   K.viewTransactions = function (state) {
     const all = K.allEntries(state);
-    const visible = state.showAll ? all : all.slice(0, 12);
+    // A search or a category filter looks through the whole month, not just the
+    // first twelve rows; without one the ledger opens on the recent entries.
+    const narrowed = !!state.query || state.filter !== 'all';
+    const visible = state.showAll || narrowed ? all : all.slice(0, 12);
     const options = H().categories
       .map((c) => '<option value="' + c.id + '">' + K.escape(c.name) + '</option>')
       .join('');
@@ -164,7 +171,7 @@
       head('Monthly ledger · ' + H().meta.stamp, 'Every entry',
         all.length + ' entries in November. Search, filter by category, or add what you just spent.', state) +
       '<section class="panel"><div class="controls">' +
-      '<input id="ledger-search" type="search" placeholder="Search merchant or category" value="' + K.escape(state.query) + '" aria-label="Search entries">' +
+      '<input id="ledger-search" type="search" placeholder="Search merchant or category" value="' + K.escape(state.queryText || state.query) + '" aria-label="Search entries">' +
       ['all'].concat(H().categories.map((c) => c.id))
         .map((id) => '<button class="filter-chip' + (state.filter === id ? ' on' : '') + '" data-filter="' + id + '">' +
           (id === 'all' ? 'All' : K.escape(H().categories.find((c) => c.id === id).short)) + '</button>')

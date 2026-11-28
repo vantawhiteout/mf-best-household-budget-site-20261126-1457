@@ -19,6 +19,7 @@
     jars: {},
     filter: 'all',
     query: '',
+    queryText: '',
     showAll: false,
     flash: '',
   };
@@ -26,15 +27,32 @@
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(key) || '{}');
-      if (Array.isArray(saved.added)) state.added = saved.added;
+      const cats = H().categories;
+      if (Array.isArray(saved.added)) {
+        state.added = saved.added
+          .filter((e) => e && Number(e.d) >= 1 && Number(e.d) <= H().meta.days && Number(e.amount) > 0 && typeof e.merchant === 'string')
+          .map((e) => ({
+            d: Math.round(Number(e.d)),
+            merchant: e.merchant.slice(0, 48),
+            category: cats.some((c) => c.id === e.category) ? e.category : 'home',
+            amount: Math.round(Number(e.amount) * 100) / 100,
+          }));
+      }
       if (saved.plans && typeof saved.plans === 'object') {
-        H().categories.forEach((c) => {
+        cats.forEach((c) => {
           const amount = Number(saved.plans[c.id]);
           if (Number.isFinite(amount) && amount >= 0) state.plans[c.id] = Math.round(amount * 100) / 100;
         });
       }
-      if (saved.paidBills && typeof saved.paidBills === 'object') state.paidBills = saved.paidBills;
-      if (saved.jars && typeof saved.jars === 'object') state.jars = saved.jars;
+      if (saved.paidBills && typeof saved.paidBills === 'object') {
+        H().bills.forEach((b) => { if (saved.paidBills[b.name] === true) state.paidBills[b.name] = true; });
+      }
+      if (saved.jars && typeof saved.jars === 'object') {
+        H().jars.forEach((j) => {
+          const amount = Number(saved.jars[j.name]);
+          if (Number.isFinite(amount) && amount >= 0) state.jars[j.name] = Math.round(amount * 100) / 100;
+        });
+      }
     } catch (_) {
       // Private windows can refuse storage; the ledger still works for this visit.
     }
@@ -65,8 +83,12 @@
     });
   }
 
+  let shownRoute = null;
+
   function render() {
     const name = route();
+    const newPage = name !== shownRoute;
+    shownRoute = name;
     const app = document.getElementById('app');
     app.innerHTML = routes[name](state);
     state.flash = '';
@@ -78,7 +100,8 @@
     const rail = document.getElementById('rail-figure');
     if (rail) rail.textContent = K.money(planned - spent) + ' still in the plan';
     filterLedger();
-    window.scrollTo(0, 0);
+    // Only a page change starts at the top; an edit keeps the reader's place.
+    if (newPage) window.scrollTo(0, 0);
   }
 
   document.addEventListener('click', (event) => {
@@ -149,8 +172,15 @@
 
   document.addEventListener('input', (event) => {
     if (!event.target.id || event.target.id !== 'ledger-search') return;
-    state.query = event.target.value.trim().toLowerCase();
-    filterLedger();
+    state.queryText = event.target.value;
+    state.query = state.queryText.trim().toLowerCase();
+    render();
+    // Re-rendering widens the search to the whole month; put the caret back.
+    const field = document.getElementById('ledger-search');
+    if (field) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
   });
 
   document.addEventListener('submit', (event) => {
