@@ -3,45 +3,52 @@
 
 [![make.fun · best-household-budget-site-20261126-1457](https://make.fun/badge/best-household-budget-site-20261126-1457.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
 [![rank](https://make.fun/badge/best-household-budget-site-20261126-1457/vantawhiteout/mf-best-household-budget-site-20261126-1457/rank.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
-[![reward](https://make.fun/badge/best-household-budget-site-20261126-1457/vantawhiteout/mf-best-household-budget-site-20261126-1457/reward.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
 
-A static household budget site for the Marlowe household's November 2026 books. Five
-linked pages, all working from local files with no network requests:
+A static, offline household budget site for the Marlowe household's November 2026
+books. Five linked pages, real figures, and controls that change the numbers:
 
-- **Overview** — money in, money out, room left in the plan, amounts set aside, spending
-  bars against the plan, one concrete recommendation, the income left with no job yet,
-  bills due and the last five entries.
-- **The monthly plan** — editable plan amounts for eight categories; every change
-  recalculates the dashboard and the room column.
-- **Every entry** — 42 November transactions. Search and category filters look through
-  the whole month, not just the first twelve rows; an add-entry form and a control show
-  the rest of the ledger.
-- **Bills & jars** — December bills with a paid toggle, four savings jars with progress
-  rings and a $25 top-up each.
-- **The routine** — what happens on the 1st, the 15th and the 28th, with the household's
-  actual amounts.
+- **Overview** — money in and out, room left in the plan, jars funded, eight bars
+  against their plan with a tick at the target, one concrete recommendation, the
+  income with no job yet, next bills and the last five entries.
+- **The monthly plan** — editable plan amounts; the room column, totals and
+  dashboard follow every edit. A zero-sum "move money between envelopes" form
+  shifts plan from one category to another without changing the total.
+- **Every entry** — all 42 transactions, a search across the whole month,
+  category chips, newest/largest sort, show-all, and an add form with remove
+  buttons on entries added in this browser.
+- **Bills & jars** — four December bills with working paid toggles, four savings
+  jars with progress rings and $25 top-ups.
+- **The routine** — what happens on the 1st, the 15th and the 28th, using the
+  household's own amounts.
 
-Edits are kept in `localStorage` under a key containing the month; the shipped figures in
-`app/data.js` are the same source for every page. Changing a plan or toggling a bill keeps
-your place on the page; only changing section returns to the top.
+Edits live in `localStorage` under a month-keyed name. The figures shipped in
+`app/ledger-data.js` are the single source for every page.
 
-## Run it
+## Files
+
+`app/index.html` is the site shell; `ledger-data.js` holds the books,
+`ledger-math.js` does the arithmetic and chart fragments, `ledger-pages.js`
+returns the five page templates, `ledger-app.js` routes and handles controls,
+and `ledger.css` carries the design. No framework, build step or network
+request. The first load is six files, about 14.2 KB gzipped; nothing is loaded
+later. `main.ts` copies `app/` and `screenshots/`, checks the caps and writes the
+dossier with the unchanged `vendor/makefun-frontend.ts`.
+
+## Run and check
 
 ```sh
-node serve.ts          # http://localhost:8080 — preview only
+node serve.ts                                # http://localhost:8080
 mkdir -p out
-MAKEFUN_OUTPUT_DIR=out node main.ts   # copies app/ + screenshots/, writes dossier.json
+MAKEFUN_OUTPUT_DIR=out node main.ts          # hand-in and dossier
+node tests/check-ledger.mjs                  # 29 control checks in Chrome
+node tests/shoot-ledger.mjs                  # four real Chrome captures
 ```
 
-`app/index.html` is the site: plain HTML, CSS and classic scripts with no build step.
-`main.ts` only hands it in; it validates the images and the dossier before writing.
-`vendor/makefun-frontend.ts` is the kit's unchanged library. The first load is six files,
-about 13 KB gzipped, with nothing fetched later.
+The PNGs in `screenshots/` are direct DevTools captures of the site's own code:
+the overview, plan and entries at 1280×800, and bills & jars at 390×844.
+`tests/` is local verification only and is not part of the site.
 
-The four PNGs in `screenshots/` are real Chrome renders of the site: the overview, plan
-and entries at 1280×800, and bills & jars at 390×844. `tests/capture.mjs` drives Chrome
-over DevTools to make them; `tests/browser-check.mjs` clicks through every control. Both
-are local checks and are not part of the site.
+Licensed under MIT; see `LICENSE`.
 
 ---
 

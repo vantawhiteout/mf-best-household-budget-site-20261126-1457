@@ -1,0 +1,7 @@
+{
+  "name": "the-kitchen-table",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Static household ledger and its make.fun hand-in program."
+}

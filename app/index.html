@@ -4,46 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Kitchen Table · household ledger</title>
-<meta name="description" content="A working household ledger: this month's money, the plan, every entry, bills and savings jars.">
-<link rel="stylesheet" href="style.css">
-<script defer src="data.js"></script>
-<script defer src="figures.js"></script>
-<script defer src="views.js"></script>
-<script defer src="main.js"></script>
+<meta name="description" content="A working household ledger: this month's money, the plan, every entry, December bills and savings jars.">
+<link rel="stylesheet" href="ledger.css">
+<script defer src="ledger-data.js"></script>
+<script defer src="ledger-math.js"></script>
+<script defer src="ledger-pages.js"></script>
+<script defer src="ledger-app.js"></script>
 </head>
 <body>
 <div class="shell">
   <aside class="rail">
     <a class="brand" href="#/overview">
-      <span class="brand-glyph">KT</span>
-      <span class="brand-text">The Kitchen Table<small>household ledger</small></span>
+      <span class="stamp">KT</span>
+      <span class="brand-name">The Kitchen Table<small>household ledger</small></span>
     </a>
-    <nav class="rail-nav" aria-label="Sections">
-      <a href="#/overview"><span class="nav-num">01</span> Overview</a>
-      <a href="#/budget"><span class="nav-num">02</span> The monthly plan</a>
-      <a href="#/transactions"><span class="nav-num">03</span> Every entry</a>
-      <a href="#/bills"><span class="nav-num">04</span> Bills &amp; jars</a>
-      <a href="#/routine"><span class="nav-num">05</span> The routine</a>
+    <nav class="side-nav" aria-label="Sections">
+      <a href="#/overview"><span>01</span> Overview</a>
+      <a href="#/plan"><span>02</span> The monthly plan</a>
+      <a href="#/entries"><span>03</span> Every entry</a>
+      <a href="#/bills"><span>04</span> Bills &amp; jars</a>
+      <a href="#/routine"><span>05</span> The routine</a>
     </nav>
-    <div class="rail-note">
-      <span class="rail-note-label">NOVEMBER CLOSE</span>
+    <div class="rail-card">
+      <span class="rail-label">NOVEMBER CLOSE</span>
       <strong>2 days left</strong>
-      <div class="mini-track"><span></span></div>
-      <span id="rail-figure">$70.60 still in the plan</span>
+      <span class="rail-track"></span>
+      <span id="rail-figure">$70.60 left in the plan</span>
     </div>
     <p class="rail-foot">Kept in this browser.<br>Nothing leaves the house.</p>
   </aside>
-
-  <div class="work">
+  <div class="desk">
     <header class="topbar">
       <a class="phone-brand" href="#/overview">The Kitchen Table</a>
       <span class="crumb">Household <span>/</span> November 2026</span>
-      <span class="topbar-right">Day 28 of 30</span>
+      <span class="topbar-day">Day 28 of 30</span>
     </header>
     <nav class="tab-nav" aria-label="Sections">
       <a href="#/overview">Overview</a>
-      <a href="#/budget">Plan</a>
-      <a href="#/transactions">Entries</a>
+      <a href="#/plan">Plan</a>
+      <a href="#/entries">Entries</a>
       <a href="#/bills">Bills &amp; jars</a>
       <a href="#/routine">Routine</a>
     </nav>
@@ -51,6 +50,6 @@
     <footer class="foot">The Marlowe household · November 2026 · all changes stay on this device</footer>
   </div>
 </div>
-<noscript>This ledger needs JavaScript to add up the household's entries.</noscript>
+<noscript>This ledger adds up the household's entries in the browser; please enable JavaScript.</noscript>
 </body>
 </html>
