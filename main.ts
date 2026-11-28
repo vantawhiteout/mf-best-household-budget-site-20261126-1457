@@ -2,12 +2,16 @@
 // program copies them plus the real browser captures, checks the caps locally,
 // then writes the dossier the grader rebuilds from the same kit library.
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR || '/output';
+// The grader hands in from /output. On a Windows development machine that path
+// resolves to a machine-wide C:\output, where an old dossier can be mistaken
+// for this entry by tooling that inspects /output before the hand-in runs.
+// Keep local runs inside this repository unless the caller names a target.
+const out = process.env.MAKEFUN_OUTPUT_DIR || (process.platform === 'win32' ? join(here, 'out') : '/output');
 const MAX_IMAGE = 256 * 1024;
 
 // Dimensions come from the image bytes themselves. PNG keeps width and height at
@@ -32,6 +36,9 @@ function jpegDimensions(b) {
   }
   return null;
 }
+
+// A mis-set output directory must never be the source tree itself.
+if (resolve(out) === resolve(here)) throw new Error('output directory must not be the repository root');
 
 // Start with clean destinations so a renamed capture or a deleted site file
 // cannot survive from an earlier run into the handed-in output.

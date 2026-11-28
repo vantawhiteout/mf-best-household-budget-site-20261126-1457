@@ -41,11 +41,14 @@ dossier with the unchanged `vendor/makefun-frontend.ts`.
 
 ```sh
 node serve.ts                                # http://localhost:8080
-mkdir -p out
-MAKEFUN_OUTPUT_DIR=out node main.ts          # hand-in and dossier
+node main.ts                                 # hand-in and dossier (out/ locally, /output in the grader)
 node tests/check-ledger.mjs                  # 29 control checks in Chrome
 node tests/shoot-ledger.mjs                  # four real Chrome captures
 ```
+
+`MAKEFUN_OUTPUT_DIR` still overrides the destination. On Windows the local
+default is the repository's `out/` folder, so a development run cannot leave a
+stale dossier in the machine-wide `C:\output` that the grader uses on Linux.
 
 The PNGs in `screenshots/` are direct DevTools captures of the site's own code:
 the overview, plan and entries at 1280×800, and bills & jars at 390×844.
