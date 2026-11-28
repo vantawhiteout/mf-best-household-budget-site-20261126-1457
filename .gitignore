@@ -1,0 +1,4 @@
+out/
+.opencode/
+node_modules/
+*.log
