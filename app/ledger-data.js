@@ -1,7 +1,7 @@
 // The Marlowe household's November 2026 books. Every page reads these figures;
 // nothing on the site has a separate copy of a total or a category name.
 (function () {
-  const line = (d, merchant, category, amount) => ({ d, merchant, category, amount });
+  const line = (d, merchant, category, amount, note) => ({ d, merchant, category, amount, note });
 
   window.LEDGER_DATA = {
     meta: { home: 'The Marlowe household', month: 'November 2026', code: '11/2026', day: 28, days: 30 },
@@ -32,7 +32,7 @@
       line(3, 'Bright Steps', 'childcare', 305.0),
       line(3, 'Corner Coffee', 'dining', 6.8),
       line(4, 'City Power', 'rent', 118.4),
-      line(4, 'Hardware row', 'home', 41.29),
+      line(4, 'Hardware row', 'home', 41.29, 'cartridge for the printer with three names'),
       line(5, 'Corner Deli', 'groceries', 38.9),
       line(6, 'Fiberline', 'rent', 74.99),
       line(6, 'Pharmacy on 5th', 'health', 23.19),
@@ -61,11 +61,12 @@
       line(25, 'Corner Coffee', 'dining', 6.8),
       line(25, 'Pharmacy on 5th', 'health', 28.23),
       line(26, 'Metro card', 'transport', 40.0),
-      line(26, 'Books', 'fun', 42.0),
+      line(26, 'Books', 'fun', 42.0, 'October coupon refused at the counter'),
       line(27, 'Greenfield Market', 'groceries', 87.42),
       line(28, 'Parking meter', 'transport', 12.15),
       line(28, 'Sandwich cart', 'dining', 21.8),
       line(28, 'Diner & bar', 'dining', 100.0),
+      line(28, 'Spin Cycle Laundromat', 'home', 14.5, 'receipt longer than the $14.50 wash'),
     ],
 
     bills: [

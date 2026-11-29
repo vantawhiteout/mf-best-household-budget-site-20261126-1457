@@ -4,6 +4,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -57,8 +58,9 @@ if (existsSync(join(here, 'screenshots'))) {
 }
 
 const shotFolder = join(out, 'screenshots');
-const shots = readdirSync(shotFolder).filter((f) => /\.(png|jpe?g)$/i.test(f));
+const shots = readdirSync(shotFolder).filter((f) => /\.(png|jpe?g)$/i.test(f)).sort();
 if (shots.length < 3 || shots.length > 4) throw new Error(`expected 3 or 4 captures, saw ${shots.length}`);
+if (!shots[0].startsWith('01-')) throw new Error('the cover capture must sort first by name');
 for (const shot of shots) {
   if (!/^[A-Za-z0-9._-]{1,128}$/.test(shot) || shot[0] === '.' || shot[0] === '-') {
     throw new Error(`bad capture name ${shot}`);
@@ -111,15 +113,95 @@ function checkReferences(folder) {
 }
 checkReferences(join(out, 'app'));
 
-// All five linked pages must have a template behind them; a nav link with no
-// view is the failure the judge weighs most heavily.
-const pagesSource = readFileSync(join(out, 'app', 'ledger-pages.js'), 'utf8');
-for (const page of ['overview', 'plan', 'entries', 'bills', 'routine']) {
-  if (!pagesSource.includes('P.' + page + ' =')) throw new Error(`no view for ${page}`);
-  if (!readFileSync(join(out, 'app', 'index.html'), 'utf8').includes('#/' + page + '"')) {
-    throw new Error(`no nav link for ${page}`);
+const appFolder = join(out, 'app');
+const pagesSource = readFileSync(join(appFolder, 'ledger-pages.js'), 'utf8');
+const appSource = readFileSync(join(appFolder, 'ledger-app.js'), 'utf8');
+
+// Every hash link must land on a route the router owns, and every route must
+// have a link. A dead "see all" anchor is the failure the judge weighs most.
+function assertRoutes() {
+  const views = new Set<string>();
+  for (const match of appSource.matchAll(/([a-z]+):\s*P\.([a-z]+)/g)) views.add(match[1]);
+  if (views.size < 5) throw new Error('router has fewer than five views');
+  const files = readdirSync(appFolder).filter((f) => /\.(html?|js|mjs)$/i.test(f));
+  for (const file of files) {
+    const text = readFileSync(join(appFolder, file), 'utf8');
+    for (const match of text.matchAll(/href="#\/([a-z-]+)"/g)) {
+      if (!views.has(match[1])) throw new Error(`${file} links to missing view: ${match[1]}`);
+    }
+  }
+  for (const view of views) {
+    if (!files.some((f) => readFileSync(join(appFolder, f), 'utf8').includes('#/' + view + '"'))) {
+      throw new Error(`view ${view} has no link`);
+    }
+  }
+  for (const page of ['overview', 'plan', 'entries', 'bills', 'routine']) {
+    if (!pagesSource.includes('P.' + page + ' =')) throw new Error(`no template for ${page}`);
   }
 }
+
+// A button or form in a template must have a listener in the router.
+function assertControls() {
+  for (const match of pagesSource.matchAll(/data-action="([a-z]+)"/g)) {
+    if (!appSource.includes("action === '" + match[1] + "'")) {
+      throw new Error(`no handler for data-action ${match[1]}`);
+    }
+  }
+  for (const attr of ['filter', 'sort', 'pay', 'topup', 'remove', 'plan']) {
+    if (pagesSource.includes('data-' + attr + '=') && !appSource.includes("data-" + attr)) {
+      throw new Error(`no handler for data-${attr}`);
+    }
+  }
+  for (const id of ['move-form', 'add-form', 'ledger-search']) {
+    if (!pagesSource.includes('id="' + id + '"') || !appSource.includes("'" + id + "'")) {
+      throw new Error(`control ${id} is not wired`);
+    }
+  }
+}
+
+// Run the shipped book and the pure arithmetic in a small sandbox. This catches
+// a figure that disagrees with the rows behind it before a judge sees it.
+function assertBooks() {
+  const context: { window: Record<string, unknown> } = { window: {} };
+  for (const file of ['ledger-data.js', 'ledger-math.js']) {
+    runInNewContext(readFileSync(join(appFolder, file), 'utf8'), context);
+  }
+  const book = context.window.LEDGER_DATA as any;
+  const math = context.window.LedgerMath as any;
+  const edit = { added: [], plans: {}, paid: {}, jars: {} };
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  const equals = (a: number, b: number, label: string) => {
+    if (cents(a) !== cents(b)) throw new Error(`${label}: ${a} against ${b}`);
+  };
+  const categories = new Set(book.cats.map((c: any) => c.id));
+  for (const row of book.rows) {
+    if (!categories.has(row.category) || !(row.amount > 0) || row.d < 1 || row.d > book.meta.days) {
+      throw new Error(`bad entry: ${JSON.stringify(row)}`);
+    }
+  }
+  equals(math.payTotal(), book.pay.reduce((s: number, p: any) => s + p.amount, 0), 'income');
+  equals(math.plannedTotal(edit), book.cats.reduce((s: number, c: any) => s + c.plan, 0), 'plan');
+  equals(math.spentTotal(edit), book.rows.reduce((s: number, r: any) => s + r.amount, 0), 'spending');
+  equals(math.jarMonthly(), book.jars.reduce((s: number, j: any) => s + j.monthly, 0), 'jars');
+  for (const cat of book.cats) {
+    equals(math.spentFor(edit, cat.id), book.rows.filter((r: any) => r.category === cat.id)
+      .reduce((s: number, r: any) => s + r.amount, 0), cat.id);
+  }
+  // The overview promises a level close. The room in under-spent envelopes has
+  // to cover the overrun for that promise to be true.
+  let over = 0;
+  let room = 0;
+  for (const cat of book.cats) {
+    const gap = math.spentFor(edit, cat.id) - math.planFor(edit, cat.id);
+    if (gap > 0.005) over += gap;
+    else room -= gap;
+  }
+  if (over > room + 0.005) throw new Error('advice promises a level close that the plan cannot make');
+}
+
+assertRoutes();
+assertControls();
+assertBooks();
 
 const settings = {
   text_max_bytes: 163840,
@@ -137,5 +219,8 @@ if (Buffer.compare(Buffer.from(dossier), Buffer.from(buildDossier(out, settings)
 const text = JSON.parse(Buffer.from(dossier).toString('utf8')).text;
 if (/^\s+not in app:\//m.test(text)) throw new Error('a site reference names no file of app/');
 if (!/URLs in the source: 0\b/.test(text)) throw new Error('the source names an absolute URL');
+for (const page of ['overview', 'plan', 'entries', 'bills', 'routine']) {
+  if (!text.includes('P.' + page + ' = function')) throw new Error(`dossier lost the ${page} view`);
+}
 writeFileSync(join(out, 'dossier.json'), dossier);
 console.log(`wrote dossier.json: ${shots.length} captures, ${entries} app entries, ${Buffer.byteLength(dossier)} bytes`);

@@ -58,6 +58,43 @@
     return cat ? cat.name : id;
   };
 
+  // Pair each over-spent envelope with one that has room. Both lists are sorted
+  // so the largest overrun is closed first and no transfer exceeds either side.
+  // The sum of "from" equals the sum of "to": the planned total never moves.
+  K.repairSteps = function (edit) {
+    const over = [];
+    const room = [];
+    book().cats.forEach((c) => {
+      const gap = K.spentFor(edit, c.id) - K.planFor(edit, c.id);
+      if (gap > 0.005) over.push({ id: c.id, free: Math.round(gap * 100) / 100 });
+      else if (gap < -0.005) room.push({ id: c.id, free: Math.round(-gap * 100) / 100 });
+    });
+    over.sort((a, b) => b.free - a.free);
+    room.sort((a, b) => b.free - a.free);
+    const steps = [];
+    let i = 0;
+    let j = 0;
+    while (i < over.length && j < room.length) {
+      const amount = Math.round(Math.min(over[i].free, room[j].free) * 100) / 100;
+      if (amount >= 0.01) steps.push({ from: over[i].id, to: room[j].id, amount: amount });
+      over[i].free = Math.round((over[i].free - amount) * 100) / 100;
+      room[j].free = Math.round((room[j].free - amount) * 100) / 100;
+      if (over[i].free < 0.01) i++;
+      if (room[j].free < 0.01) j++;
+    }
+    return steps;
+  };
+  K.repairTotal = function (edit) {
+    return Math.round(K.repairSteps(edit).reduce((s, step) => s + step.amount, 0) * 100) / 100;
+  };
+  K.overTotal = function (edit) {
+    const sum = book().cats.reduce((s, c) => {
+      const gap = K.spentFor(edit, c.id) - K.planFor(edit, c.id);
+      return s + (gap > 0.005 ? gap : 0);
+    }, 0);
+    return Math.round(sum * 100) / 100;
+  };
+
   K.usageBar = function (spent, plan, color) {
     const scale = Math.max(spent, plan, 1) * 1.12;
     const fill = Math.min(100, (spent / scale) * 100);

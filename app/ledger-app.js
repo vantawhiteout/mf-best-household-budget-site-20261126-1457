@@ -145,6 +145,27 @@
       edit.flash = 'Opening plan restored.';
       persist();
       draw();
+    } else if (action === 'repair') {
+      const steps = M.repairSteps(edit);
+      let overBefore = 0;
+      D.cats.forEach((c) => {
+        const gap = M.spentFor(edit, c.id) - M.planFor(edit, c.id);
+        if (gap > 0.005) overBefore += gap;
+      });
+      if (!steps.length) {
+        edit.flash = 'Nothing to move. Every envelope is inside its plan.';
+      } else {
+        const moved = steps.reduce((sum, s) => sum + s.amount, 0);
+        steps.forEach((s) => {
+          edit.plans[s.from] = cents(M.planFor(edit, s.from) + s.amount);
+          edit.plans[s.to] = cents(M.planFor(edit, s.to) - s.amount);
+        });
+        const left = Math.round((overBefore - moved) * 100) / 100;
+        edit.flash = steps.length + ' transfers moved ' + M.money(moved) + '.' +
+          (left > 0.005 ? ' ' + M.money(left) + ' still needs a cut from spending.' : ' The month closes level.');
+        persist();
+      }
+      draw();
     } else if (hit.hasAttribute('data-pay')) {
       const bill = hit.getAttribute('data-pay');
       edit.paid[bill] = !edit.paid[bill];

@@ -38,9 +38,18 @@
     const under = cats.map((c) => ({
       name: c.name, free: M().planFor(edit, c.id) - M().spentFor(edit, c.id),
     })).filter((x) => x.free > 0.005).sort((a, b) => b.free - a.free);
-    const overSum = over.reduce((s, x) => s + x.diff, 0);
-    const movable = Math.min(over.length ? over[0].diff : 0,
-      under.slice(0, 2).reduce((s, x) => s + x.free, 0));
+    const overSum = M().overTotal(edit);
+    const roomSum = Math.round(under.reduce((s, x) => s + x.free, 0) * 100) / 100;
+    const steps = M().repairSteps(edit);
+    const moved = M().repairTotal(edit);
+    const left = Math.round((overSum - moved) * 100) / 100;
+    const names = (field) => steps.map((s) => M().catName(s[field]))
+      .filter((n, i, a) => a.indexOf(n) === i);
+    const join = (list) => list.length > 1
+      ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]
+      : list[0] || '';
+    const sourceText = join(names('from'));
+    const targetText = join(names('to'));
 
     const bars = cats.map((c) => {
       const used = M().spentFor(edit, c.id);
@@ -55,16 +64,23 @@
 
     const advice = over.length
       ? '<p class="big">' + M().esc(over[0].name) + ' is ' + M().money(over[0].diff) + ' over plan.</p>' +
-        '<p>' + over.length + ' envelopes are over by ' + M().money(overSum) + ' together. ' +
-        (under.length ? M().esc(under[0].name) + ' still has ' + M().money(under[0].free) +
-          (under.length > 1 ? ' and ' + M().esc(under[1].name) + ' has ' + M().money(under[1].free) : '') + '. ' : '') +
-        (movable > 0 ? 'Move ' + M().money(movable) + ' and the month closes level.' : 'Trim the rest before the books close.') +
-        '</p>'
+        '<p>' + over.length + ' envelopes are over by ' + M().money(overSum) + '. ' +
+        (roomSum > 0.005 ? 'The others have ' + M().money(roomSum) + ' of room.' : 'No room is left in the others.') +
+        '</p>' +
+        (left > 0.005
+          ? '<p class="sum-line">Move ' + M().money(moved) + ' first, then trim ' + M().money(left) + '.</p>'
+          : '<p class="sum-line">Move ' + M().money(moved) + ' from ' + M().esc(sourceText) +
+            ' into ' + M().esc(targetText) + '. The month closes level.</p>') +
+        '<button class="btn repair" data-action="repair">' +
+        (left > 0.005 ? 'Apply the ' + M().money(moved) + ' repair' : 'Apply all ' + steps.length + ' transfers') +
+        '</button>'
       : '<p class="big">Nothing is over plan.</p><p>' + M().money(room) +
-        ' is unspent with ' + (book().meta.days - book().meta.day) + ' days left.</p>';
+        ' is unspent with ' + (book().meta.days - book().meta.day) + ' days left. ' +
+        M().money(jars) + ' is already set aside for the four jars.</p>';
 
-    const later = M().allRows(edit).slice(0, 5).map((r) =>
-      '<li><span>Nov ' + r.d + '<span class="sub">' + M().esc(r.merchant) + '</span></span>' +
+    const later = M().allRows(edit).slice().sort((a, b) => b.d - a.d || b.amount - a.amount).slice(0, 5).map((r) =>
+      '<li><span>Nov ' + r.d + '<span class="sub">' + M().esc(r.merchant) +
+      (r.note ? '<span class="sub note">' + M().esc(r.note) + '</span>' : '') + '</span></span>' +
       '<span class="row-end"><span class="chip">' + M().esc(M().catName(r.category)) + '</span>' +
       '<span class="amount">' + M().money(r.amount) + '</span></span></li>').join('');
 
@@ -82,7 +98,7 @@
       ' − jars ' + M().money(jars) + ' = <b>' + M().money(pay - plan - jars) + '</b> with no job yet</p></section>' +
       '<section class="panel">' + panelHead('Next bills', 'before 10 Dec') +
       '<ul class="plain-list">' + book().bills.map((b) => billLine(b, !!edit.paid[b.name])).join('') + '</ul></section></div>' +
-      '</div><section class="panel">' + panelHead('Last five entries', '<a href="#/transactions">See all →</a>') +
+      '</div><section class="panel">' + panelHead('Last five entries', '<a href="#/entries">See all →</a>') +
       '<ul class="plain-list">' + later + '</ul></section>';
   };
 
@@ -92,10 +108,12 @@
     const gaps = book().cats.map((c) => ({
       name: c.name, free: M().planFor(edit, c.id) - M().spentFor(edit, c.id),
     }));
-    const under = gaps.filter((x) => x.free > 0.005).sort((a, b) => b.free - a.free);
     const over = gaps.filter((x) => x.free < -0.005).sort((a, b) => a.free - b.free)
       .map((x) => ({ name: x.name, diff: -x.free }));
     const overCount = over.length;
+    const steps = M().repairSteps(edit);
+    const moved = M().repairTotal(edit);
+    const left = Math.round((M().overTotal(edit) - moved) * 100) / 100;
     const rows = book().cats.map((c) => {
       const target = M().planFor(edit, c.id);
       const used = M().spentFor(edit, c.id);
@@ -134,9 +152,15 @@
       '<label>To<select name="to">' + choices + '</select></label>' +
       '<label>Amount $<input type="number" name="amount" min="0.01" step="0.01" placeholder="25.00" required></label>' +
       '<button class="btn" type="submit">Move it</button></form>' +
-      '<p class="fine">Try ' + M().money(Math.min(over.length ? over[0].diff : 0,
-        under.length ? under[0].free : 0)) + ' from ' + M().esc(under.length ? under[0].name : 'a roomy envelope') +
-      ' to ' + M().esc(over.length ? over[0].name : 'an overrun') + '.</p></section>' +
+      (steps.length
+        ? '<ol class="repair-list">' + steps.map((s) => '<li>' + M().money(s.amount) + ' from ' +
+          M().esc(M().catName(s.from)) + ' to ' + M().esc(M().catName(s.to)) + '</li>').join('') + '</ol>' +
+          '<button class="btn" data-action="repair">' +
+          (left > 0.005 ? 'Apply the ' + M().money(moved) + ' repair' : 'Apply all ' + steps.length + ' transfers') +
+          '</button>' + (left > 0.005 ? '<p class="fine">' + M().money(left) +
+            ' still needs a cut from spending.</p>' : '')
+        : '<p class="fine">Every envelope is inside its plan. Nothing to move.</p>') +
+      '</section>' +
       '<section class="panel">' + panelHead('Already set aside', M().money(M().jarMonthly()) + ' this month') + jars + '</section>';
   };
 
@@ -150,9 +174,10 @@
     const options = book().cats.map((c) =>
       '<option value="' + c.id + '">' + M().esc(c.name) + '</option>').join('');
     const body = visible.map((r) =>
-      '<tr data-search="' + M().esc((r.merchant + ' ' + M().catName(r.category)).toLowerCase()) +
+      '<tr data-search="' + M().esc((r.merchant + ' ' + M().catName(r.category) + ' ' + (r.note || '')).toLowerCase()) +
       '" data-cat="' + r.category + '"><td data-label="Date">Nov ' + r.d + '</td>' +
-      '<td data-label="Merchant">' + M().esc(r.merchant) + '</td>' +
+      '<td data-label="Merchant">' + M().esc(r.merchant) +
+      (r.note ? '<span class="sub note">' + M().esc(r.note) + '</span>' : '') + '</td>' +
       '<td data-label="Category"><span class="chip">' + M().esc(M().catName(r.category)) + '</span></td>' +
       '<td class="num" data-label="Amount"><span class="amount">' + M().money(r.amount) + '</span></td>' +
       '<td class="num" data-label="Remove">' + (r.addedIndex >= 0 ?
@@ -176,7 +201,11 @@
       '<label>Amount $<input type="number" name="amount" min="0.01" step="0.01" placeholder="0.00" required></label>' +
       '<button class="btn" type="submit">Add entry</button></form>' +
       '<table><thead><tr><th>Date</th><th>Merchant</th><th>Envelope</th><th class="num">Amount</th><th class="num"></th></tr></thead>' +
-      '<tbody id="ledger-body">' + body + '</tbody></table></section>';
+      '<tbody id="ledger-body">' + body + '</tbody></table></section>' +
+      '<section class="panel">' + panelHead('From the shoebox', 'notes on entries above') +
+      '<ul class="notes-list">' + rows.filter((r) => r.note).map((r) =>
+        '<li><b>Nov ' + r.d + ' · ' + M().money(r.amount) + '</b> ' + M().esc(r.note) + '</li>').join('') +
+      '</ul></section>';
   };
 
   P.bills = function (edit) {
@@ -213,19 +242,29 @@
 
   P.routine = function (edit) {
     const pay = M().payTotal();
+    const first = book().pay[0];
+    const second = book().pay[1];
+    const groceriesPlan = M().planFor(edit, 'groceries');
+    const groceriesOver = Math.max(0, M().spentFor(edit, 'groceries') - groceriesPlan);
+    const healthRoom = Math.max(0, M().planFor(edit, 'health') - M().spentFor(edit, 'health'));
+    const rentPlan = M().planFor(edit, 'rent');
+    const childcarePlan = M().planFor(edit, 'childcare');
     return opening('How this household works', 'The routine',
       'Three moments in the month, written down so nobody has to remember them.', edit) +
       '<div class="steps">' +
       '<section class="panel"><span class="step-no">01 / THE 1ST</span><h2>Payday, before spending</h2>' +
-      '<p>Ana\'s ' + M().money(3180) + ' lands on the 1st. Rent, ' + M().money(1850) +
-      ', leaves first. The jars take ' + M().money(M().jarMonthly()) + ' across the two paychecks.</p>' +
-      '<ul><li>Rent &amp; utilities — ' + M().money(2150) + '</li><li>Childcare — ' + M().money(610) + '</li>' +
-      '<li>Jars — ' + M().money(M().jarMonthly()) + '</li></ul></section>' +
+      '<p>' + M().esc(first.label) + ', ' + M().money(first.amount) + ', lands on the 1st. Rent, ' +
+      M().money(book().bills[0].amount) + ', leaves first. The jars take ' + M().money(M().jarMonthly()) +
+      ' across the two paychecks.</p>' +
+      '<ul><li>Rent &amp; utilities · ' + M().money(rentPlan) + '</li><li>Childcare · ' +
+      M().money(childcarePlan) + '</li><li>Jars · ' + M().money(M().jarMonthly()) + '</li></ul></section>' +
       '<section class="panel"><span class="step-no">02 / THE 15TH</span><h2>Halfway check</h2>' +
-      '<p>Ben\'s ' + M().money(3000) + ' lands on the 15th. Open <a href="#/plan">the plan</a> and read the room column, ' +
+      '<p>' + M().esc(second.label) + ', ' + M().money(second.amount) +
+      ', lands on the 15th. Open <a href="#/plan">the plan</a> and read the room column, ' +
       'not the bank balance: a fat balance with a thin room column is money already promised.</p>' +
-      '<ul><li>Groceries had ' + M().money(780) + ' and ran over by ' + M().money(112.4) + '.</li>' +
-      '<li>Health still had room; that is where an overrun gets paid from.</li></ul></section>' +
+      '<ul><li>Groceries had ' + M().money(groceriesPlan) + (groceriesOver > 0.005
+        ? ' and ran over by ' + M().money(groceriesOver) + '.' : ' and stayed inside it.') + '</li>' +
+      '<li>Health has ' + M().money(healthRoom) + ' of room; that is where an overrun gets paid from.</li></ul></section>' +
       '<section class="panel"><span class="step-no">03 / THE 28TH</span><h2>Before the books close</h2>' +
       '<p>Add every receipt in <a href="#/entries">the ledger</a>. Check the four December bills in ' +
       '<a href="#/bills">Bills &amp; jars</a>. Whatever is left in an envelope stays there; it is not permission ' +

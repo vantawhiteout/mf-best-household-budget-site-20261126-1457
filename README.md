@@ -10,19 +10,24 @@
 A static, offline household budget site for the Marlowe household's November 2026
 books. Five linked pages, real figures, and controls that change the numbers:
 
-- **Overview** — money in and out, room left in the plan, jars funded, eight bars
-  against their plan with a tick at the target, one concrete recommendation, the
-  income with no job yet, next bills and the last five entries.
+- **Overview** — money in ($6,325.80), money out ($4,668.90 across 43 entries),
+  $56.10 left in the plan, $1,075.00 set aside for jars, eight bars against their
+  plan with a tick at the target, an exact list of transfers to close the month,
+  the income with no job yet, next bills and the last five dated entries.
 - **The monthly plan** — editable plan amounts; the room column, totals and
   dashboard follow every edit. A zero-sum "move money between envelopes" form
-  shifts plan from one category to another without changing the total.
-- **Every entry** — all 42 transactions, a search across the whole month,
-  category chips, newest/largest sort, show-all, and an add form with remove
-  buttons on entries added in this browser.
+  shifts plan between categories, and a repair button applies every transfer
+  needed to bring the over-spent envelopes back inside their plan. The planned
+  total never changes.
+- **Every entry** — all 43 transactions, a search across merchants, envelopes
+  and receipt notes, category chips, newest/largest sort, show-all, and an add
+  form with remove buttons on entries added in this browser. Notes are tied to
+  dated rows: a laundromat receipt longer than its wash, an expired coupon and
+  the printer cartridge everyone renames.
 - **Bills & jars** — four December bills with working paid toggles, four savings
   jars with progress rings and $25 top-ups.
-- **The routine** — what happens on the 1st, the 15th and the 28th, using the
-  household's own amounts.
+- **The routine** — what happens on the 1st, the 15th and the 28th. Its amounts
+  come from the same book, so an edited plan updates the checklist too.
 
 Edits live in `localStorage` under a month-keyed name. The figures shipped in
 `app/ledger-data.js` are the single source for every page.
@@ -30,19 +35,21 @@ Edits live in `localStorage` under a month-keyed name. The figures shipped in
 ## Files
 
 `app/index.html` is the site shell; `ledger-data.js` holds the books,
-`ledger-math.js` does the arithmetic and chart fragments, `ledger-pages.js`
-returns the five page templates, `ledger-app.js` routes and handles controls,
-and `ledger.css` carries the design. No framework, build step or network
-request. The first load is six files, about 14.2 KB gzipped; nothing is loaded
-later. `main.ts` copies `app/` and `screenshots/`, checks the caps and writes the
-dossier with the unchanged `vendor/makefun-frontend.ts`.
+`ledger-math.js` does the arithmetic, the repair pairing and the chart
+fragments, `ledger-pages.js` returns the five page templates, `ledger-app.js`
+routes and handles controls, and `ledger.css` carries the design. No framework,
+build step or network request. The first load is six files, 15,653 bytes gzipped;
+nothing is loaded later. `main.ts` copies `app/` and `screenshots/`, checks the
+caps, runs the book arithmetic in a sandbox, verifies that every hash link has
+a view and every control has a handler, then writes the dossier with the
+unchanged `vendor/makefun-frontend.ts`.
 
 ## Run and check
 
 ```sh
 node serve.ts                                # http://localhost:8080
 node main.ts                                 # hand-in and dossier (out/ locally, /output in the grader)
-node tests/check-ledger.mjs                  # 29 control checks in Chrome
+node tests/check-ledger.mjs                  # 38 control checks in Chrome
 node tests/shoot-ledger.mjs                  # four real Chrome captures
 ```
 
